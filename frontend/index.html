@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Edge QR // System Interface</title>
+  <meta name="description" content="High-velocity QR generation protocol." />
+  <meta name="theme-color" content="#00f3ff" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ===== CYBER SYSTEM THEME ===== */
+    :root {
+      --bg: #050505;
+      --surface: #0a0a0a;
+      --panel: #111;
+      --border: #333;
+      
+      --primary: #00f3ff; /* Hyper Cyan */
+      --primary-dim: rgba(0, 243, 255, 0.1);
+      --primary-glow: 0 0 20px rgba(0, 243, 255, 0.4);
+      
+      --text: #e0e0e0;
+      --muted: #666;
+      
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      
+      --ease: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-display);
+      overflow-x: hidden;
+    }
+
+    /* BACKGROUND GRID & VIGNETTE */
+    .grid-bg {
+      position: fixed; inset: 0; z-index: -2;
+      background-image: 
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 50px 50px;
+      transform: perspective(500px) rotateX(60deg) scale(2);
+      transform-origin: top center;
+      animation: grid-scroll 60s linear infinite;
+      pointer-events: none;
+    }
+    .vignette {
+      position: fixed; inset: 0; z-index: -1;
+      background: radial-gradient(circle at center, transparent 0%, #000 100%);
+      pointer-events: none;
+    }
+    @keyframes grid-scroll { from { background-position: 0 0; } to { background-position: 0 100px; } }
+
+    /* LAYOUT UTILS */
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; position: relative; }
+    a { text-decoration: none; color: inherit; transition: color 0.2s; }
+    
+    /* ===== HEADER (HUD STYLE) ===== */
+    header.site {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(5,5,5,0.9);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(5px);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 70px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      font-weight: 700; font-size: 18px; letter-spacing: 1px;
+      color: var(--primary); text-transform: uppercase;
+    }
+    .logo-box {
+      width: 30px; height: 30px; border: 1px solid var(--primary);
+      display: grid; place-items: center;
+      box-shadow: 0 0 10px var(--primary-dim);
+    }
+
+    .navlinks { display: flex; gap: 20px; }
+    .nav-item {
+      font-family: var(--font-mono); font-size: 12px;
+      color: var(--muted); text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 5px 0;
+      position: relative;
+    }
+    .nav-item:hover { color: var(--primary); }
+    .nav-item::after {
+      content: ''; position: absolute; bottom: 0; left: 0; width: 0; height: 1px;
+      background: var(--primary); transition: width 0.3s var(--ease);
+    }
+    .nav-item:hover::after { width: 100%; }
+
+    /* ===== HERO ===== */
+    .hero {
+      padding: 100px 0 60px;
+      text-align: center;
+    }
+    
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: var(--font-mono); font-size: 11px;
+      border: 1px solid var(--border); padding: 8px 16px;
+      color: var(--primary); background: var(--primary-dim);
+      text-transform: uppercase; margin-bottom: 20px;
+    }
+    .blink-dot {
+      width: 8px; height: 8px; background: var(--primary);
+      box-shadow: 0 0 10px var(--primary);
+      animation: blink 2s infinite;
+    }
+
+    h2 {
+      font-size: clamp(40px, 5vw, 70px);
+      margin: 0 0 20px; line-height: 0.9;
+      text-transform: uppercase; font-weight: 700;
+      letter-spacing: -1px;
+    }
+    h2 span { color: var(--muted); -webkit-text-stroke: 1px var(--muted); color: transparent; }
+
+    p.sub {
+      font-family: var(--font-mono); color: var(--muted);
+      max-width: 600px; margin: 0 auto 40px; font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* BUTTONS (CYBER STYLE) */
+    .btn-cyber {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 15px 30px;
+      font-family: var(--font-display); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 2px;
+      font-size: 14px; cursor: pointer;
+      position: relative; transition: all 0.2s;
+      clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+    }
+
+    .btn-primary {
+      background: var(--primary); color: #000; border: none;
+    }
+    .btn-primary:hover {
+      box-shadow: var(--primary-glow); transform: translateY(-2px);
+    }
+
+    .btn-ghost {
+      background: transparent; border: 1px solid var(--border); color: var(--text);
+    }
+    .btn-ghost:hover {
+      border-color: var(--primary); color: var(--primary);
+      background: var(--primary-dim);
+    }
+
+    /* ===== API SECTION / PANEL ===== */
+    .panel-wrapper {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      position: relative;
+      margin-top: 50px;
+    }
+    /* Decorative corners */
+    .panel-wrapper::before, .panel-wrapper::after {
+      content: ''; position: absolute; width: 10px; height: 10px;
+      border: 2px solid var(--primary); transition: all 0.3s;
+    }
+    .panel-wrapper::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+    .panel-wrapper::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+
+    .grid-cols {
+      display: grid; grid-template-columns: 1fr;
+    }
+    @media (min-width: 900px) { .grid-cols { grid-template-columns: 1fr 1fr; } }
+
+    .panel-left, .panel-right { padding: 40px; }
+    .panel-left { border-bottom: 1px solid var(--border); }
+    @media (min-width: 900px) { 
+      .panel-left { border-bottom: none; border-right: 1px solid var(--border); } 
+    }
+
+    h3 {
+      font-size: 24px; text-transform: uppercase; margin: 0 0 10px;
+      color: var(--text); display: flex; align-items: center; gap: 10px;
+    }
+    h3::before { content:'//'; color: var(--primary); font-family: var(--font-mono); }
+
+    /* CODE BLOCKS */
+    .terminal-box {
+      background: #000; border: 1px solid var(--border);
+      padding: 20px; font-family: var(--font-mono); font-size: 13px;
+      color: var(--primary); overflow-x: auto;
+      margin-top: 20px; border-left: 2px solid var(--primary);
+    }
+
+    /* QR PREVIEW */
+    .qr-scanner-frame {
+      width: 200px; height: 200px; margin: 30px auto 0;
+      border: 1px solid var(--border);
+      position: relative; display: grid; place-items: center;
+      background: 
+        linear-gradient(to right, var(--primary) 1px, transparent 1px) 0 0,
+        linear-gradient(to bottom, var(--primary) 1px, transparent 1px) 0 0,
+        linear-gradient(to left, var(--primary) 1px, transparent 1px) 100% 100%,
+        linear-gradient(to top, var(--primary) 1px, transparent 1px) 100% 100%;
+      background-repeat: no-repeat;
+      background-size: 20px 20px;
+    }
+    .qr-scanner-frame img { width: 160px; height: 160px; image-rendering: pixelated; }
+    .scan-line {
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: var(--primary);
+      box-shadow: 0 0 10px var(--primary);
+      animation: scan 3s linear infinite;
+    }
+    @keyframes scan { 0% { top: 0; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+
+    /* INPUTS */
+    .input-group {
+      display: flex; border: 1px solid var(--border);
+      background: #000; margin-top: 20px;
+    }
+    .input-group:focus-within { border-color: var(--primary); box-shadow: 0 0 15px var(--primary-dim); }
+    
+    input[type="url"] {
+      flex: 1; background: transparent; border: none; color: var(--text);
+      padding: 15px; font-family: var(--font-mono); outline: none;
+    }
+    .btn-input {
+      background: var(--border); border: none; color: var(--text);
+      font-family: var(--font-display); font-weight: 700;
+      cursor: pointer; padding: 0 20px; text-transform: uppercase;
+      transition: 0.2s;
+    }
+    .btn-input:hover { background: var(--primary); color: #000; }
+
+    /* CHIPS */
+    .chip-rack { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 15px; }
+    .chip {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--muted); font-family: var(--font-mono); font-size: 10px;
+      padding: 6px 10px; cursor: pointer; text-transform: uppercase;
+    }
+    .chip:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* ACTIONS GRID */
+    .action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin-top: 20px; }
+    .btn-small {
+      width: 100%; padding: 12px; font-size: 12px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      color: var(--text); font-family: var(--font-display); font-weight: 700;
+      text-transform: uppercase; cursor: pointer;
+    }
+    .btn-small.accent { border-color: var(--primary); color: var(--primary); }
+    .btn-small:hover { background: var(--primary); color: #000; border-color: var(--primary); }
+
+    .status-text {
+      margin-top: 15px; font-family: var(--font-mono); font-size: 12px; height: 20px;
+    }
+    .status-ok { color: var(--primary); }
+    .status-err { color: #ff2a2a; }
+
+    /* ===== FEATURES GRID ===== */
+    .features-section { padding: 80px 0; }
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+    .feat-card {
+      border: 1px solid var(--border); background: rgba(255,255,255,0.02);
+      padding: 25px; position: relative; overflow: hidden;
+    }
+    .feat-card::before {
+      content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%;
+      background: var(--border); transition: 0.3s;
+    }
+    .feat-card:hover::before { background: var(--primary); }
+    .feat-card h4 { margin: 0 0 10px; font-size: 16px; text-transform: uppercase; color: var(--text); }
+    .feat-card p { margin: 0; color: var(--muted); font-size: 13px; font-family: var(--font-mono); line-height: 1.5; }
+
+    /* ===== DIAGRAM SECTION ===== */
+    .diagram-wrapper {
+      padding: 40px; border: 1px solid var(--border);
+      background: #000; margin: 40px 0;
+      display: grid; grid-template-columns: 1fr; gap: 30px;
+    }
+    @media(min-width: 800px) { .diagram-wrapper { grid-template-columns: 1fr 2fr; align-items: center; } }
+
+    .step-list { display: flex; flex-direction: column; gap: 20px; }
+    .step-item { display: flex; gap: 15px; }
+    .step-num {
+      width: 24px; height: 24px; background: var(--primary); color: #000;
+      font-weight: 700; display: grid; place-items: center; font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .step-desc b { display: block; font-size: 14px; margin-bottom: 4px; color: var(--text); }
+    .step-desc span { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+
+    /* SVG Stying */
+    svg text { font-family: var(--font-mono); fill: var(--muted); font-size: 10px; text-transform: uppercase; }
+    svg rect { fill: rgba(0,0,0,0.5); stroke: var(--border); }
+    svg path, svg polygon { stroke: var(--primary); fill: var(--primary); }
+    /* Glow effect for diagram */
+    .glow-diagram { filter: drop-shadow(0 0 5px rgba(0, 243, 255, 0.3)); }
+
+    /* ===== TABS ===== */
+    .tab-bar { display: flex; gap: 2px; margin-bottom: 0; }
+    .tab-btn {
+      background: #111; border: 1px solid var(--border); border-bottom: none;
+      color: var(--muted); padding: 10px 20px; font-family: var(--font-mono);
+      font-size: 12px; cursor: pointer; text-transform: uppercase;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: #000; color: var(--primary); border-top: 2px solid var(--primary);
+    }
+    .code-window {
+      border: 1px solid var(--border); background: #000; padding: 20px;
+      position: relative;
+    }
+    .code-content { margin: 0; color: var(--text); font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
+    .copy-btn {
+      position: absolute; top: 10px; right: 10px;
+      background: var(--border); border: none; color: #fff;
+      font-size: 10px; padding: 4px 8px; cursor: pointer; text-transform: uppercase;
+    }
+
+    /* ===== FAQ ===== */
+    details { border: 1px solid var(--border); margin-bottom: 10px; background: var(--surface); }
+    summary {
+      padding: 15px; cursor: pointer; font-weight: 600;
+      list-style: none; display: flex; justify-content: space-between; align-items: center;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: '+'; color: var(--primary); font-family: var(--font-mono); font-size: 18px; }
+    details[open] summary::after { content: '-'; }
+    details p { padding: 0 15px 15px; margin: 0; color: var(--muted); font-family: var(--font-mono); font-size: 13px; line-height: 1.6; }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid var(--border); padding: 40px 0; margin-top: 80px;
+      text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+      background: #000;
+    }
+
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    /* Utility to hide/show */
+    [hidden] { display: none !important; }
+
+  </style>
+</head>
+
+<body>
+  <div class="grid-bg"></div>
+  <div class="vignette"></div>
+
+  <header class="site">
+    <div class="container nav">
+      <div class="brand">
+        <div class="logo-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--primary)">
+            <path d="M3 3h7v7H3zM14 3h7v3h-7zM18 9h3v1h-3zM3 14h7v7H3zM14 14h3v3h-3zM17 14h4v7h-4z"/>
+          </svg>
+        </div>
+        <span>Edge_QR // API</span>
+      </div>
+      <nav class="navlinks">
+        <a class="nav-item" href="#api">Endpoint</a>
+        <a class="nav-item" href="#features">Specs</a>
+        <a class="nav-item" href="#snippets">Code</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero container">
+    <div class="status-badge">
+      <span class="blink-dot"></span> System Operational // v2.0
+    </div>
+    <h2>Lightning Fast<br><span>Edge Generation</span></h2>
+    <p class="sub">
+      A serverless protocol for instant QR generation. No authentication required.
+      Deployed to CloudFront edge nodes for sub-millisecond latency.
+    </p>
+    <div style="display:flex; justify-content:center; gap:20px;">
+      <a class="btn-cyber btn-primary" href="#api">Initialize API</a>
+      <a class="btn-cyber btn-ghost" href="app.html">Launch UI</a>
+    </div>
+  </section>
+
+  <section id="api" class="container">
+    <div class="panel-wrapper grid-cols">
+      
+      <div class="panel-left">
+        <h3>Endpoint Logic</h3>
+        <p style="color:var(--muted); font-family:var(--font-mono); font-size:13px; margin-bottom:20px;">
+          Send a GET request to the secure gateway. Response is a raw PNG stream.
+        </p>
+
+        <div class="terminal-box" id="canonical-endpoint">
+          GET https://d1n1dt9yk1jnyv.cloudfront.net/qr?url=...
+        </div>
+
+        <div class="qr-scanner-frame">
+          <div class="scan-line"></div>
+          <img id="qr-img" src="https://d1n1dt9yk1jnyv.cloudfront.net/qr?url=https%3A%2F%2Fexample.com" alt="QR Target">
+        </div>
+      </div>
+
+      <div class="panel-right">
+        <h3>Test Console</h3>
+        <p style="color:var(--muted); font-family:var(--font-mono); font-size:13px;">
+          Input target payload to generate visual matrix.
+        </p>
+
+        <div class="input-group">
+          <input id="url" type="url" placeholder="ENTER_TARGET_URL" autocomplete="off">
+          <button id="paste" class="btn-input">PASTE</button>
+        </div>
+
+        <div class="chip-rack">
+          <button class="chip" data-demo="https://google.com">Google_Idx</button>
+          <button class="chip" data-demo="https://github.com">Git_Repo</button>
+          <button class="chip" data-demo="https://openai.com">AI_Core</button>
+        </div>
+
+        <div class="action-grid">
+          <button id="go" class="btn-small accent">EXECUTE</button>
+          <button id="copy" class="btn-small" style="display:none">COPY_LINK</button>
+          <button id="download" class="btn-small" style="display:none">SAVE_PNG</button>
+        </div>
+
+        <div id="status" class="status-text">WAITING_FOR_INPUT...</div>
+      </div>
+
+    </div>
+  </section>
+
+  <section id="features" class="container features-section">
+    <div class="feat-grid">
+      <div class="feat-card">
+        <h4>CDN Acceleration</h4>
+        <p>Assets served from edge nodes closest to the client. Zero latency penalty.</p>
+      </div>
+      <div class="feat-card">
+        <h4>Anonymous Access</h4>
+        <p>No API keys. No authorization headers. Publicly accessible protocol.</p>
+      </div>
+      <div class="feat-card">
+        <h4>Raw PNG Output</h4>
+        <p>Direct binary stream suitable for application embedding or automated pipelines.</p>
+      </div>
+      <div class="feat-card">
+        <h4>Auto-Caching</h4>
+        <p>Generated matrices are cached at the edge for instant subsequent retrieval.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="container">
+    <div class="diagram-wrapper">
+      <div class="step-list">
+        <div class="step-item">
+          <div class="step-num">1</div>
+          <div class="step-desc"><b>INITIATE</b><span>Client sends GET request</span></div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">2</div>
+          <div class="step-desc"><b>COMPUTE</b><span>Lambda@Edge processes logic</span></div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">3</div>
+          <div class="step-desc"><b>CACHE</b><span>Edge node stores result</span></div>
+        </div>
+      </div>
+      
+      <div class="glow-diagram">
+        <svg viewBox="0 0 680 140" width="100%">
+          <rect x="10" y="30" width="140" height="60" rx="2" />
+          <text x="80" y="65" text-anchor="middle" font-weight="bold">CLIENT</text>
+
+          <rect x="200" y="30" width="140" height="60" rx="2" />
+          <text x="270" y="65" text-anchor="middle" font-weight="bold">GATEWAY</text>
+
+          <rect x="390" y="30" width="140" height="60" rx="2" />
+          <text x="460" y="65" text-anchor="middle" font-weight="bold">COMPUTE</text>
+          
+          <rect x="580" y="30" width="90" height="60" rx="2" />
+          <text x="625" y="65" text-anchor="middle" font-weight="bold">STORE</text>
+
+          <path d="M150 60 h50" fill="none" stroke-width="2" />
+          <path d="M340 60 h50" fill="none" stroke-width="2" />
+          <path d="M530 60 h50" fill="none" stroke-width="2" />
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section id="snippets" class="container" style="max-width:800px; margin-bottom:80px;">
+    <h3>Integration protocols</h3>
+    <div class="tab-bar">
+      <button class="tab-btn" aria-selected="true" data-target="js">JS_FETCH</button>
+      <button class="tab-btn" aria-selected="false" data-target="py">PYTHON_REQ</button>
+      <button class="tab-btn" aria-selected="false" data-target="curl">CURL_CMD</button>
+    </div>
+    
+    <div class="code-window">
+      <div id="pane-js" class="pane">
+        <button class="copy-btn" data-copy="js">COPY</button>
+        <pre class="code-content" id="code-js">fetch("https://d1n1dt9yk1jnyv.cloudfront.net/qr?url=...")
+  .then(res => res.blob())
+  .then(blob => console.log("Stream received"));</pre>
+      </div>
+      
+      <div id="pane-py" class="pane" hidden>
+        <button class="copy-btn" data-copy="py">COPY</button>
+        <pre class="code-content" id="code-py">import requests
+res = requests.get("https://d1n1dt9yk1jnyv.cloudfront.net/qr?url=...")
+with open("qr.png", "wb") as f:
+    f.write(res.content)</pre>
+      </div>
+
+      <div id="pane-curl" class="pane" hidden>
+        <button class="copy-btn" data-copy="curl">COPY</button>
+        <pre class="code-content" id="code-curl">curl "https://d1n1dt9yk1jnyv.cloudfront.net/qr?url=..." -o qr.png</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="container" style="max-width:800px;">
+    <h3>System FAQ</h3>
+    <details>
+      <summary>RATE_LIMITS</summary>
+      <p>Current configuration allows unrestricted access for testing purposes. Abuse detection algorithms are active.</p>
+    </details>
+    <details>
+      <summary>OUTPUT_FORMAT</summary>
+      <p>Standard PNG encoding. 300x300px default resolution.</p>
+    </details>
+  </section>
+
+  <footer>
+    <div class="container">
+      EDGE_QR PROTOCOL // EST. 2025 // SECURE CONNECTION
+    </div>
+  </footer>
+
+  <script>
+    const API_BASE = "https://d1n1dt9yk1jnyv.cloudfront.net/qr?url=";
+
+    const els = {
+      url: document.getElementById('url'),
+      go: document.getElementById('go'),
+      status: document.getElementById('status'),
+      qr: document.getElementById('qr-img'),
+      copy: document.getElementById('copy'),
+      download: document.getElementById('download'),
+      paste: document.getElementById('paste'),
+      canonical: document.getElementById('canonical-endpoint'),
+      tabs: document.querySelectorAll('.tab-btn'),
+      panes: {
+        js: document.getElementById('pane-js'),
+        py: document.getElementById('pane-py'),
+        curl: document.getElementById('pane-curl'),
+      },
+      codes: {
+        js: document.getElementById('code-js'),
+        py: document.getElementById('code-py'),
+        curl: document.getElementById('code-curl'),
+      }
+    };
+
+    const buildApi = (u) => API_BASE + encodeURIComponent(u);
+    function setStatus(msg, type){
+      els.status.textContent = msg || 'IDLE';
+      els.status.className = 'status-text ' + (type === 'error' ? 'status-err' : 'status-ok');
+    }
+
+    function generate(){
+      const raw = els.url.value.trim();
+      if(!raw) return setStatus('ERROR: NO_INPUT', 'error');
+      
+      const finalURL = raw.startsWith('http') ? raw : 'https://' + raw;
+      setStatus('PROCESSING...', 'ok');
+      
+      const api = buildApi(finalURL);
+      els.qr.src = api;
+      els.canonical.textContent = `GET ${api}`;
+      
+      // Update snippets
+      els.codes.js.textContent = `fetch("${api}")\n  .then(res => res.blob())\n  .then(blob => console.log("Stream received"));`;
+      els.codes.py.textContent = `import requests\nres = requests.get("${api}")\nwith open("qr.png", "wb") as f:\n    f.write(res.content)`;
+      els.codes.curl.textContent = `curl "${api}" -o qr.png`;
+
+      els.qr.onload = () => {
+        setStatus('SUCCESS: MATRIX_GENERATED', 'ok');
+        els.copy.style.display = 'inline-block';
+        els.download.style.display = 'inline-block';
+      };
+      
+      // Bind action buttons dynamically
+      els.download.onclick = () => {
+        const a = document.createElement('a'); a.href = api; a.download = 'qr.png'; a.click();
+      };
+      els.copy.onclick = () => {
+        navigator.clipboard.writeText(api).then(() => setStatus('LINK_COPIED_TO_CLIPBOARD', 'ok'));
+      };
+    }
+
+    // Event Listeners
+    els.go.addEventListener('click', generate);
+    els.url.addEventListener('keydown', e => { if(e.key === 'Enter') generate() });
+    
+    // Paste
+    if(els.paste) {
+      els.paste.addEventListener('click', async () => {
+        try {
+          const t = await navigator.clipboard.readText();
+          if(t) { els.url.value = t; generate(); }
+        } catch(e) { setStatus('ERROR: CLIPBOARD_DENIED', 'error'); }
+      });
+    }
+
+    // Demos
+    document.querySelectorAll('.chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        els.url.value = btn.dataset.demo;
+        generate();
+      });
+    });
+
+    // Tabs
+    els.tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.target;
+        els.tabs.forEach(t => t.setAttribute('aria-selected', t === tab));
+        Object.entries(els.panes).forEach(([k, p]) => p.hidden = k !== target);
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QR Generator</title>
+  <meta name="description" content="Generate crisp QR codes from any URL and download or share the PNG instantly." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230a0a0a'/%3E%3Cpath d='M18 18h24v24H18zM58 18h24v10H58zM72 38h10v4H72zM18 58h24v24H18zM58 58h10v10H58zM70 58h12v24H70z' fill='%230ea5e9'/%3E%3C/svg%3E"/>
+  <style>
+    :root {
+      --bg: #0b0f14;          /* page background */
+      --card: rgba(255,255,255,0.06);
+      --outline: rgba(255,255,255,0.12);
+      --text: #e6edf3;        /* primary text */
+      --muted: #9fb0bf;       /* secondary text */
+      --accent: #0ea5e9;      /* sky blue (no purple) */
+      --accent-2: #22d3ee;    /* cyan gradient end */
+      --danger: #ef4444;      /* red */
+      --ok: #10b981;          /* green */
+      --shadow: 0 10px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.04);
+      --radius-2xl: 20px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 600px at 20% -10%, rgba(14,165,233,0.25), transparent 60%),
+                  radial-gradient(1000px 500px at 110% 0%, rgba(34,211,238,0.18), transparent 60%),
+                  var(--bg);
+      display: grid;
+      place-items: center;
+      padding: 32px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 920px;
+      display: grid;
+      gap: 22px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex; align-items: center; gap: 14px;
+    }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+      background: linear-gradient(135deg, rgba(14,165,233,0.2), rgba(34,211,238,0.08));
+      border: 1px solid var(--outline);
+      box-shadow: var(--shadow);
+    }
+    .brand h1 { font-size: 22px; margin: 0; letter-spacing: 0.2px; }
+    .brand p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius-2xl);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      padding: 20px;
+    }
+
+    .controls {
+      display: grid; gap: 14px;
+      grid-template-columns: 1fr;
+    }
+
+    .input-wrap { position: relative; }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 18px 52px 18px 52px;
+      font-size: 16px;
+      line-height: 1;
+      color: var(--text);
+      background: rgba(0,0,0,0.35);
+      border: 1px solid var(--outline);
+      border-radius: 14px;
+      outline: none;
+      transition: border-color .2s ease, transform .05s ease;
+    }
+
+    input[type="text"]::placeholder { color: #6b7986; }
+    input[type="text"]:focus { border-color: var(--accent); }
+
+    .prefix {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      font-weight: 600; font-size: 13px; color: #6b7986;
+      user-select: none;
+    }
+
+    .endcap { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 8px; }
+    .icon-btn { appearance: none; border: 0; background: transparent; padding: 8px; border-radius: 10px; cursor: pointer; }
+    .icon-btn:hover { background: rgba(255,255,255,0.06); }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .btn {
+      appearance: none; cursor: pointer; user-select: none;
+      border: 1px solid var(--outline);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      color: var(--text);
+      padding: 14px 18px; font-size: 15px; font-weight: 700; letter-spacing: .2px;
+      border-radius: 12px; transition: transform .06s ease, box-shadow .2s ease, border-color .2s;
+      box-shadow: var(--shadow);
+    }
+
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+
+    .btn.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none; color: #001018;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.2);
+    }
+
+    .split {
+      display: grid; grid-template-columns: 1.1fr .9fr; gap: 16px;
+    }
+    @media (max-width: 860px){ .split { grid-template-columns: 1fr; } }
+
+    .preview { display: grid; gap: 12px; place-items: center; text-align: center; }
+    .qr-frame {
+      display: grid; place-items: center;
+      width: 280px; height: 280px; border-radius: 18px; padding: 18px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border: 1px solid var(--outline);
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .qr-frame img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 24px rgba(0,0,0,0.35)); }
+
+    .skeleton {
+      width: 100%; height: 100%; border-radius: 12px;
+      background: linear-gradient(90deg, rgba(255,255,255,0.05), rgba(255,255,255,0.12), rgba(255,255,255,0.05));
+      background-size: 200% 100%; animation: shimmer 1.2s infinite;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    .hint { color: var(--muted); font-size: 13px; }
+
+    .status { min-height: 22px; font-size: 14px; }
+    .status[aria-live] { color: var(--muted); }
+    .status.error { color: var(--danger); }
+    .status.ok { color: var(--ok); }
+
+    footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+
+    /* Fancy background orbs */
+    .orb { position: fixed; filter: blur(60px); opacity: .18; z-index: -1; border-radius: 50%; }
+    .orb.one { width: 420px; height: 420px; background: #0ea5e9; left: -120px; top: -120px; }
+    .orb.two { width: 520px; height: 520px; background: #22d3ee; right: -160px; bottom: -160px; }
+
+  </style>
+</head>
+<body>
+  <div class="orb one"></div>
+  <div class="orb two"></div>
+
+  <main class="app" aria-labelledby="title">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo">
+            <path d="M3 3h7v7H3zM14 3h7v3h-7zM18 9h3v1h-3zM3 14h7v7H3zM14 14h3v3h-3zM17 14h4v7h-4z" fill="#0ea5e9"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="title">QR Generator</h1>
+          <p>Clean. Fast. No fluff. Turn any URL into a crisp QR in one click.</p>
+        </div>
+      </div>
+    </header>
+
+    <section class="card controls" aria-label="Controls">
+      <div class="input-wrap">
+        <span class="prefix">URL</span>
+        <input id="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com" aria-label="Website URL" />
+        <div class="endcap">
+          <button id="clear" class="icon-btn" title="Clear input" aria-label="Clear input">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+          <button id="paste" class="icon-btn" title="Paste from clipboard" aria-label="Paste from clipboard">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 4h6a2 2 0 012 2v1h-2V6H9v1H7V6a2 2 0 012-2z" fill="currentColor"/><rect x="5" y="7" width="14" height="14" rx="2" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="go" class="btn primary">Generate QR</button>
+        <button id="download" class="btn" style="display:none;">Download PNG</button>
+        <button id="copy" class="btn" style="display:none;">Copy Link</button>
+        <button id="share" class="btn" style="display:none;">Share</button>
+      </div>
+      <div id="status" class="status" aria-live="polite"></div>
+    </section>
+
+    <section class="split">
+      <div class="card preview" aria-label="Preview">
+        <div class="qr-frame" id="qr-frame">
+          <div class="skeleton" id="skeleton" style="display:none;"></div>
+          <img id="qr" alt="QR preview" style="display:none;" />
+        </div>
+        <div class="hint">Tip: Press <span class="mono">Enter</span> to generate. We auto-fix missing <span class="mono">https://</span>.</div>
+      </div>
+
+      <div class="card" aria-label="Quick help">
+        <ul style="margin:0;padding:0 0 0 18px; line-height:1.8; color: var(--muted);">
+          <li>Paste a link and hit <span class="mono">Enter</span>.</li>
+          <li>Download or share the generated PNG immediately.</li>
+          <li>All generation happens via your CDN endpoint.
+            <span class="mono">/qr?url=</span><em>encoded-url</em>
+          </li>
+        </ul>
+        <div style="height:12px"></div>
+        <code class="mono" style="font-size:12px; color:#bfd7e6; user-select:all; display:block; overflow:auto;">
+          GET https://d1n1dt9yk1jnyv.cloudfront.net/qr?url=https%3A%2F%2Fexample.com
+        </code>
+      </div>
+    </section>
+
+    <footer>
+      <span>Built for speed. Zero distractions.</span>
+      <span class="mono">CDN backed • PNG output</span>
+    </footer>
+  </main>
+
+  <script>
+    const API_BASE = "https://d1n1dt9yk1jnyv.cloudfront.net/qr?url=";
+
+    const els = {
+      url: document.getElementById('url'),
+      go: document.getElementById('go'),
+      status: document.getElementById('status'),
+      frame: document.getElementById('qr-frame'),
+      skeleton: document.getElementById('skeleton'),
+      qr: document.getElementById('qr'),
+      download: document.getElementById('download'),
+      copy: document.getElementById('copy'),
+      share: document.getElementById('share'),
+      clear: document.getElementById('clear'),
+      paste: document.getElementById('paste'),
+    };
+
+    function validateURL(u){
+      try { new URL(u.startsWith('http') ? u : 'https://' + u); return true; } catch { return false; }
+    }
+
+    function normalizedUrl(raw){
+      const v = raw.trim();
+      if(!v) return '';
+      return v.startsWith('http://') || v.startsWith('https://') ? v : 'https://' + v;
+    }
+
+    function setStatus(msg, type){
+      els.status.textContent = msg || '';
+      els.status.className = 'status' + (type ? ' ' + type : '');
+    }
+
+    function setLoading(on){
+      els.go.disabled = on;
+      els.skeleton.style.display = on ? 'block' : 'none';
+      els.qr.style.display = on ? 'none' : els.qr.src ? 'block' : 'none';
+    }
+
+    function buildApi(u){
+      return API_BASE + encodeURIComponent(u);
+    }
+
+    function renderQR(src){
+      els.qr.onload = () => {
+        setLoading(false);
+        els.download.style.display = 'inline-block';
+        els.copy.style.display = 'inline-block';
+        if(navigator.share) els.share.style.display = 'inline-block';
+        setStatus('Ready. PNG generated.', 'ok');
+      };
+      els.qr.onerror = () => {
+        setLoading(false);
+        setStatus('Failed to generate QR.', 'error');
+      };
+      els.qr.src = src;
+      els.qr.alt = 'QR code for ' + (els.url.value || 'URL');
+      els.qr.style.display = 'block';
+    }
+
+    function generate(){
+      setStatus('');
+      const finalURL = normalizedUrl(els.url.value);
+      if(!finalURL || !validateURL(finalURL)){
+        setStatus('Invalid URL. Try again.', 'error');
+        return;
+      }
+      const api = buildApi(finalURL);
+      setLoading(true);
+      renderQR(api);
+
+      els.copy.onclick = () => {
+        navigator.clipboard.writeText(api).then(() => setStatus('Link copied to clipboard.', 'ok'));
+      };
+      els.download.onclick = () => {
+        const a = document.createElement('a');
+        a.href = api; a.download = 'qr.png'; a.click();
+      };
+      els.share.onclick = async () => {
+        try { await navigator.share({ title: 'QR Code', url: api }); }
+        catch(e){ /* user canceled share */ }
+      };
+    }
+
+    // Wire up interactions
+    els.go.addEventListener('click', generate);
+    els.url.addEventListener('keydown', (e) => { if(e.key === 'Enter') generate(); });
+    els.clear.addEventListener('click', () => { els.url.value = ''; els.url.focus(); setStatus(''); });
+    els.paste.addEventListener('click', async () => {
+      try {
+        const t = await navigator.clipboard.readText();
+        if(t){ els.url.value = t; setStatus('Pasted from clipboard.'); }
+        else setStatus('Clipboard is empty.', 'error');
+      } catch {
+        setStatus('Clipboard permission denied.', 'error');
+      }
+    });
+
+    // Autofocus and sample placeholder on load
+    window.addEventListener('DOMContentLoaded', () => {
+      els.url.focus({ preventScroll: true });
+      setStatus('Paste a link or type and press Enter.');
+    });
+  </script>
+</body>
+</html>

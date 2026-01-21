@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>System Intervention // Edge QR</title>
+  <meta name="theme-color" content="#000000"/>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #030303;
+      --surface: #0a0a0a;
+      --border: #333;
+      --primary: #ff2a2a; /* Fatal Red */
+      --primary-dim: rgba(255, 42, 42, 0.1);
+      --text: #e0e0e0;
+      --muted: #666;
+      --accent-scan: #00ffaa;
+      
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      
+      --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-display);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+      perspective: 1000px;
+    }
+
+    /* BACKGROUND ATMOSPHERE */
+    .grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image: 
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 40px 40px;
+      opacity: 0.15;
+      transform: perspective(500px) rotateX(60deg) scale(2);
+      transform-origin: top center;
+      animation: grid-scroll 20s linear infinite;
+      z-index: -2;
+      pointer-events: none;
+    }
+
+    .vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, transparent 0%, var(--bg) 90%);
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    @keyframes grid-scroll {
+      0% { background-position: 0 0; }
+      100% { background-position: 0 40px; }
+    }
+
+    /* MAIN INTERFACE */
+    .terminal-window {
+      width: 100%;
+      max-width: 580px;
+      padding: 20px;
+      position: relative;
+    }
+
+    /* DECORATIVE CORNERS */
+    .hud-corners {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      z-index: 10;
+    }
+    .hud-corners::before, .hud-corners::after {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--primary);
+      transition: all 0.5s ease;
+    }
+    .hud-corners::before { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+    .hud-corners::after { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+
+    .content-layer {
+      background: rgba(10, 10, 10, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      padding: 40px 30px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      position: relative;
+      overflow: hidden;
+      animation: boot-up 0.8s var(--ease-out) forwards;
+    }
+
+    /* HEADER */
+    .alert-header {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 30px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+    }
+
+    .icon-box {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      background: var(--primary-dim);
+      border: 1px solid var(--primary);
+      color: var(--primary);
+      font-size: 24px;
+      position: relative;
+    }
+    
+    .icon-box::after {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border: 1px dashed var(--primary);
+      opacity: 0.5;
+      animation: rotate-slow 10s linear infinite;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 24px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--primary);
+      text-shadow: 0 0 10px var(--primary-dim);
+    }
+    
+    .title-group span {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    /* URL DISPLAY */
+    .target-block {
+      margin: 20px 0;
+      opacity: 0;
+      animation: fade-in-up 0.6s 0.2s forwards;
+    }
+
+    .label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .url-display {
+      background: #000;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      padding: 20px;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--text);
+      word-break: break-all;
+      position: relative;
+    }
+
+    .url-display::before {
+      content: '>_';
+      color: var(--primary);
+      margin-right: 10px;
+      font-weight: 700;
+    }
+
+    /* ACTIONS */
+    .control-panel {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: 15px;
+      margin-top: 40px;
+      opacity: 0;
+      animation: fade-in-up 0.6s 0.4s forwards;
+    }
+
+    button {
+      font-family: var(--font-display);
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 18px;
+      border: none;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.2s;
+      font-size: 14px;
+    }
+
+    .btn-abort {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .btn-abort:hover {
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      border-color: var(--text);
+    }
+
+    .btn-danger {
+      background: var(--primary);
+      color: #000;
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    }
+    
+    /* Hazard Stripes */
+    .btn-danger::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        45deg,
+        transparent,
+        transparent 10px,
+        rgba(0,0,0,0.1) 10px,
+        rgba(0,0,0,0.1) 20px
+      );
+      transition: transform 0.3s;
+    }
+    
+    .btn-danger:hover {
+      box-shadow: 0 0 20px var(--primary);
+      transform: translateY(-1px);
+    }
+    .btn-danger:hover::before {
+      transform: translateX(-10px);
+    }
+
+    /* FOOTER */
+    .sys-footer {
+      margin-top: 30px;
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid rgba(255,255,255,0.05);
+      padding-top: 15px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    /* ANIMATIONS */
+    @keyframes boot-up {
+      0% { transform: scaleY(0.01) scaleX(0); opacity: 0; }
+      50% { transform: scaleY(0.01) scaleX(1); opacity: 1; }
+      100% { transform: scaleY(1) scaleX(1); opacity: 1; }
+    }
+    
+    @keyframes rotate-slow {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes fade-in-up {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .control-panel { grid-template-columns: 1fr; }
+      .terminal-window { padding: 10px; }
+    }
+
+    .loading-text {
+      animation: blink 1s infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+  </style>
+</head>
+
+<body>
+
+  <div class="grid-bg"></div>
+  <div class="vignette"></div>
+
+  <div class="terminal-window">
+    <div class="hud-corners"></div>
+    
+    <div class="content-layer">
+      
+      <div class="alert-header">
+        <div class="icon-box">!</div>
+        <div class="title-group">
+          <h1>Security Breach</h1>
+          <span>PROTOCOL: EDGE_QR_DEFENSE // BLOCK_ID_992</span>
+        </div>
+      </div>
+
+      <p style="color: #bbb; line-height: 1.6; margin-bottom: 30px;">
+        An unverified endpoint has been intercepted. The destination signature does not match trusted parameters. Establishing connection may compromise system integrity.
+      </p>
+
+      <div class="target-block">
+        <span class="label">INTERCEPTED TARGET PAYLOAD:</span>
+        <div id="urlBox" class="url-display">
+          <span class="loading-text">DECODING_PACKET_DATA...</span>
+        </div>
+      </div>
+
+      <div class="control-panel">
+        <button class="btn-abort" onclick="goBack()">
+          &lt; Reject
+        </button>
+        <button class="btn-danger" onclick="proceed()">
+          Override & Connect
+        </button>
+      </div>
+
+      <div class="sys-footer">
+        <span>SECURE_ENCLAVE_ACTIVE</span>
+        <span>LATENCY: 12ms</span>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  function decodeUrlParam(){
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("u");
+    if(!raw) return null;
+    try{
+      return decodeURIComponent(atob(raw.replace(/-/g,'+').replace(/_/g,'/')));
+    }catch{
+      return null;
+    }
+  }
+
+  const target = decodeUrlParam();
+  const urlBox = document.getElementById("urlBox");
+
+  if(target){
+    // Simulate a "typing" or "decoding" effect
+    urlBox.textContent = "";
+    let i = 0;
+    const speed = 10; 
+    
+    function typeWriter() {
+      if (i < target.length) {
+        urlBox.textContent += target.charAt(i);
+        i++;
+        setTimeout(typeWriter, speed);
+      }
+    }
+    // Small delay to match UI boot up
+    setTimeout(typeWriter, 1000);
+  } else {
+    urlBox.innerHTML = "<span style='color:var(--primary)'>[NO_PAYLOAD_DETECTED]</span>";
+  }
+
+  function proceed(){
+    if(target) window.location.href = target;
+  }
+
+  function goBack(){
+    window.history.length > 1 ? window.history.back() : window.location.href="https://dd627d7615l9p.cloudfront.net/";
+  }
+</script>
+
+</body>
+</html>
+
